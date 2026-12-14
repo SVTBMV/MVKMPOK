@@ -54,6 +54,17 @@ h1{text-align:center;margin:0 0 10px;letter-spacing:2px;font-size:1.9rem;text-tr
 .graf-karta svg{width:100%;height:auto;display:block}
 .graf-karta .hd{font-weight:700;color:#fff;font-size:.92rem;margin-bottom:8px}
 
+.acc{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:16px}
+.acc-h{width:100%;display:flex;align-items:center;gap:12px;padding:18px 22px;background:none;border:0;color:var(--accent);font:inherit;font-weight:800;font-size:1rem;cursor:pointer;text-align:left}
+.acc-h:hover{background:var(--hover)}
+.acc.open .acc-h{background:var(--hover);border-bottom:1px solid var(--border)}
+.acc-h .sum{margin-left:auto;text-align:right;color:var(--muted);font-weight:600;font-size:.85rem}
+.acc-h .sum.good{color:var(--success)} .acc-h .sum.bad{color:var(--error)}
+.acc-h .chev{font-size:.8rem;transition:transform .3s}
+.acc.open .chev{transform:rotate(180deg)}
+.acc-b{display:none;padding:20px}
+.acc.open .acc-b{display:block}
+.acc-b .graf-karta{margin:20px 0 0;background:rgba(15,23,42,.5)}
 .topbar{display:flex;justify-content:flex-end;margin-bottom:12px}
 .bar-seg{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--bg);margin:6px 0 14px}
 .bar-seg i{display:block;height:100%}
@@ -112,6 +123,10 @@ table.t td.n{white-space:nowrap}
   .login-box{margin:30px auto;padding:22px}
   .login-box input{font-size:16px}
   .karta{padding:14px 12px;border-radius:12px}
+  .acc-h{padding:16px 14px;flex-wrap:wrap}
+  .acc-h .sum{flex:1 1 100%;order:3;text-align:left}
+  .acc-h>span:first-child{flex:1 1 0;min-width:0}
+  .acc-b{padding:14px 12px}
   .souhrn-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .souhrn-karta{padding:12px 8px}
   .souhrn-karta .val{font-size:1.1rem}
@@ -139,9 +154,14 @@ table.t td.n{white-space:nowrap}
 
   <div id="app" hidden>
     <div class="topbar"><button class="btn line" id="logout" type="button">Zamknout</button></div>
-    <section class="karta" id="souhrn"></section>
-    <div id="graf"></div>
-    <div id="penize"></div>
+    <div class="acc" id="acc1">
+      <button class="acc-h" type="button" aria-expanded="false" aria-controls="acc1b"><span>Přehled sbírky</span><span class="sum" id="sum1"></span><span class="chev" aria-hidden="true">▼</span></button>
+      <div class="acc-b" id="acc1b"><div id="souhrn"></div><div id="graf"></div></div>
+    </div>
+    <div class="acc" id="acc2">
+      <button class="acc-h" type="button" aria-expanded="false" aria-controls="acc2b"><span>Peníze ve sbírce – vklady</span><span class="sum" id="sum2"></span><span class="chev" aria-hidden="true">▼</span></button>
+      <div class="acc-b" id="acc2b"><div id="penize"></div></div>
+    </div>
     <div class="sekce-nadpis" style="margin-top:6px">Produkty <span class="note" id="countNote"></span></div>
     <div class="m">
       <div class="li">
@@ -264,12 +284,14 @@ table.t td.n{white-space:nowrap}
     var pct=D.spent?D.gain/D.spent:null;
     function c(l,v,k,extra){return '<div class="souhrn-karta '+(extra||"")+'"><span class="val num '+(k||"")+'">'+v+'</span><span class="lbl">'+l+'</span></div>'}
     $("#souhrn").innerHTML=
-      '<div class="karta-head" style="margin-bottom:14px"><div><div class="nadpis">Přehled sbírky</div><div class="podnadpis" id="updated"></div></div></div>'+
+      '<div class="podnadpis" id="updated" style="margin-bottom:14px"></div>'+
       '<div class="souhrn-grid">'+
         c("Aktuální hodnota",money(D.value),"","hlavni")+
         c("Zisk / ztráta",signed(D.gain)+(pct!=null?"<br><small>"+pctf(pct)+"</small>":""),cls(D.gain))+
         c("Počet kusů",D.count+" ks")+c("Nákupní cena",money(D.spent))+
       '</div>';
+    $("#sum1").textContent=money(D.value)+" · "+signed(D.gain)+(pct!=null?" ("+pctf(pct)+")":"");
+    $("#sum1").className="sum "+cls(D.gain);
     $("#updated").textContent=D.live?("Živá data z Google Sheets · "+dfmt(D.updated)):("Uložená data k "+dfmt(D.updated));
     money_card();
     $("#graf").innerHTML=chart();
@@ -281,7 +303,8 @@ table.t td.n{white-space:nowrap}
     var dl=(D.deposits&&D.deposits.length)?
       '<div class="tbl" style="margin-top:14px"><table class="t"><thead><tr><th>Datum</th><th class="l">Jméno</th><th>Částka</th><th class="l">Poznámka</th></tr></thead><tbody>'+
       D.deposits.slice().reverse().map(function(d){return '<tr><td class="n">'+dfmt(d.date)+'</td><td class="l">'+esc(d.who)+'</td><td class="n num">'+money(d.amount)+'</td><td class="l note">'+esc(d.note)+'</td></tr>'}).join("")+'</tbody></table></div>':'';
-    $("#penize").innerHTML='<section class="karta"><div class="nadpis">Peníze ve sbírce</div>'+
+    $("#sum2").textContent=over?("Přečerpáno "+money(-left)):("Zbývá "+money(left));
+    $("#penize").innerHTML='<section>'+
       '<div class="podnadpis" style="margin-bottom:6px">'+(over?'Nákupy přesáhly vložené peníze':'Kolik z vložených peněz je utraceno a kolik zbývá')+'</div>'+
       '<div class="bar-seg" role="img" aria-label="Utraceno '+pS.toFixed(0)+' % z vloženého"><i style="width:'+pS+'%;background:var(--accent)"></i><i style="width:'+pL+'%;background:var(--success)"></i></div>'+
       '<div class="legend">'+
@@ -333,6 +356,13 @@ table.t td.n{white-space:nowrap}
     sel=+c.dataset.i; list();
     if(history.replaceState)history.replaceState(null,"","#p-"+sel);
     if(window.matchMedia("(max-width:860px)").matches)$("#detail").scrollIntoView({behavior:"smooth",block:"start"});
+  });
+
+  /* ---- rozbalovací okna ---- */
+  document.addEventListener("click",function(e){
+    var h=e.target.closest(".acc-h"); if(!h)return;
+    var a=h.parentElement,open=a.classList.toggle("open");
+    h.setAttribute("aria-expanded",open?"true":"false");
   });
 
   /* ---- zvětšení fotky ---- */
