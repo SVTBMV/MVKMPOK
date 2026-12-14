@@ -80,8 +80,9 @@ h1{text-align:center;margin:0 0 10px;letter-spacing:2px;font-size:1.9rem;text-tr
 .p small{color:var(--muted);font-size:.8rem}
 .d{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;min-width:0}
 .d h2{margin:0 0 16px;font-size:1.3rem;color:#fff;overflow-wrap:anywhere}
-.dimg{height:clamp(180px,32vw,260px);background:var(--card-2);border:1px solid var(--border);border-radius:10px;overflow:hidden;display:grid;place-items:center;margin-bottom:16px}
-.dimg img{width:100%;height:100%;object-fit:contain;padding:10px;cursor:zoom-in}
+.imgtile{position:relative;padding:0!important;overflow:hidden;min-height:96px;background:var(--card-2)!important;cursor:zoom-in}
+.imgtile img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:6px;display:block;transition:opacity .2s}
+.imgtile:hover img{opacity:.85}
 .ph{color:var(--dim);font-weight:800}
 .qty{background:var(--accent);color:#000;border-radius:999px;padding:1px 8px;font-size:.7rem;font-weight:800;margin-left:6px}
 .pill{font-weight:700}
@@ -116,6 +117,7 @@ table.t td.n{white-space:nowrap}
   .souhrn-karta .val{font-size:1.1rem}
   .souhrn-karta .lbl{font-size:.62rem}
   .d{padding:14px}
+  .imgtile{grid-column:1/-1;min-height:150px}
   table.t th,table.t td{padding:9px 8px;font-size:.82rem}
 }
 @media (prefers-reduced-motion:reduce){.p{transition:none}}
@@ -197,11 +199,21 @@ table.t td.n{white-space:nowrap}
   $("#pw").addEventListener("input",function(){$("#gateMsg").textContent=""});
   $("#logout").addEventListener("click",function(){store.del("ok");closeDetail();$("#app").hidden=true;$("#gate").hidden=false;$("#pw").value="";$("#pw").focus()});
 
-  /* ---- obrázky: <název produktu>.jpg v hlavní složce; chybí-li, box se schová ---- */
+  /* ---- obrázky: <název produktu>.jpg v hlavní složce; zkouší se i png/webp a název bez dvojtečky ---- */
+  var EXT=["jpg","png","webp","jpeg","JPG","PNG","JPEG","WEBP"];
+  function cands(name){
+    var seen={},out=[];
+    [name,name.replace(/:/g,"").replace(/\s+/g," "),name.replace(/:/g," -").replace(/\s+/g," "),name.replace(/[:&]/g,"").replace(/\s+/g," ")].forEach(function(n){
+      if(seen[n])return;seen[n]=1;EXT.forEach(function(e){out.push(encodeURIComponent(n)+"."+e)})});
+    return out;
+  }
+  function imgTag(name,cls){return '<img'+(cls?' class="'+cls+'"':'')+' alt="'+esc(name)+'" data-n="'+esc(name)+'" data-i="0" src="'+cands(name)[0]+'">'}
   document.addEventListener("error",function(e){
-    var t=e.target; if(!t||t.tagName!=="IMG"||!t.dataset.base)return;
-    var box=t.parentElement;
-    if(box&&box.classList.contains("dimg")){box.hidden=true;return}
+    var t=e.target; if(!t||t.tagName!=="IMG"||!t.dataset.n)return;
+    var c=cands(t.dataset.n),i=+t.dataset.i+1;
+    if(i<c.length){t.dataset.i=i;t.src=c[i];return}
+    var tile=t.closest(".imgtile");
+    if(tile){tile.hidden=true;return}
     t.hidden=true;var ph=t.nextElementSibling;if(ph)ph.hidden=false;
   },true);
 
@@ -283,8 +295,7 @@ table.t td.n{white-space:nowrap}
   /* ---- seznam a detail ---- */
   var sel=0;
   function thumb(name){
-    var base=encodeURIComponent(name);
-    return '<div class="th"><img alt="" loading="lazy" data-base="'+base+'" data-i="0" src="'+base+'.jpg"><span class="ph" hidden>'+esc(name.charAt(0).toUpperCase())+'</span></div>';
+    return '<div class="th">'+imgTag(name)+'<span class="ph" hidden>'+esc(name.charAt(0).toUpperCase())+'</span></div>';
   }
   function list(){
     var q=$("#q").value.trim().toLowerCase(), s=$("#sort").value;
@@ -303,16 +314,15 @@ table.t td.n{white-space:nowrap}
   function detail(){
     var p=D.products[sel],box=$("#detail");
     if(!p){box.innerHTML='<div class="empty">Vyber produkt ze seznamu.</div>';return}
-    var base=encodeURIComponent(p.name);
-    var facts=[["Počet kusů",p.count+" ks",""],["Cena za kus nyní",money(p.unit),""],["Nákup celkem",money(p.buy),""],["Hodnota nyní",money(p.value),""],["Zisk / ztráta",signed(p.diff)+(p.pct!=null?"<br><small>"+pctf(p.pct)+"</small>":""),cls(p.diff)]];
+        var facts=[["Počet kusů",p.count+" ks",""],["Cena za kus nyní",money(p.unit),""],["Nákup celkem",money(p.buy),""],["Hodnota nyní",money(p.value),""],["Zisk / ztráta",signed(p.diff)+(p.pct!=null?"<br><small>"+pctf(p.pct)+"</small>":""),cls(p.diff)]];
     if(p.lastCheck)facts.push(["Poslední kontrola",dfmt(p.lastCheck),""]);
     var items=p.items.map(function(it){
       return '<tr><td><span class="idtag">'+esc(it.id)+'</span></td><td class="n">'+dfmt(it.date)+'</td><td class="n num">'+money(it.buy)+'</td><td class="n num">'+money(it.current)+'</td><td class="n num"><span class="'+cls(it.diff)+'">'+signed(it.diff)+'</span><div class="note">'+pctf(it.pct)+'</div></td></tr>'}).join("");
     var hist=p.history.slice().reverse().map(function(h){
       return '<tr><td class="n">'+dfmt(h.date)+'</td><td class="n num">'+money(h.price)+'</td><td class="n num">'+h.count+' ks</td><td class="n num">'+money(h.price*h.count)+'</td><td class="l note">'+esc(h.note)+'</td></tr>'}).join("");
     box.innerHTML='<h2>'+esc(p.name)+'</h2>'+
-      '<div class="dimg"><img alt="'+esc(p.name)+'" data-base="'+base+'" data-i="0" src="'+base+'.jpg"></div>'+
-      '<div class="souhrn-grid">'+facts.map(function(f){return '<div class="souhrn-karta"><span class="val num '+f[2]+'">'+f[1]+'</span><span class="lbl">'+f[0]+'</span></div>'}).join("")+'</div>'+
+      '<div class="souhrn-grid">'+facts.map(function(f){return '<div class="souhrn-karta"><span class="val num '+f[2]+'">'+f[1]+'</span><span class="lbl">'+f[0]+'</span></div>'}).join("")+
+      '<div class="souhrn-karta imgtile" title="Klikni pro zvětšení">'+imgTag(p.name)+'</div></div>'+
       priceChart(p)+
       '<div class="sekce-nadpis">Jednotlivé kusy</div><div class="tbl"><table class="t"><thead><tr><th>ID</th><th>Pořízeno</th><th>Nákup</th><th>Nyní</th><th>Rozdíl</th></tr></thead><tbody>'+items+'</tbody></table></div>'+
       (p.history.length?'<div class="sekce-nadpis">Historie ocenění</div><div class="tbl"><table class="t"><thead><tr><th>Datum</th><th>Za kus</th><th>Kusů</th><th>Celkem</th><th class="l">Poznámka</th></tr></thead><tbody>'+hist+'</tbody></table></div>':'');
@@ -327,7 +337,7 @@ table.t td.n{white-space:nowrap}
 
   /* ---- zvětšení fotky ---- */
   $("#detail").addEventListener("click",function(e){
-    var im=e.target.closest(".dimg img"); if(!im)return;
+    var im=e.target.closest(".imgtile img"); if(!im)return;
     $("#lbimg").src=im.src; $("#scrim").hidden=false;
   });
   function closeDetail(){$("#scrim").hidden=true}
