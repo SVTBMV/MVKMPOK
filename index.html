@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sbírka Pokémonů</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Osobní přehled sbírky Pokémon produktů chráněný heslem. Seznam produktů s obrázky, počtem kusů, nákupní a aktuální hodnotou, zisk či ztráta a detail jednotlivých kusů podle ID. Modrošedý moderní vzhled, katalog sbírky nebo portfolio sběratelských karet.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: heslová brána → přehled hodnot + graf → mřížka produktů → detail produktu v postranním panelu */
+:root{
+  --bg:#eef1f6; --surface:#ffffff; --surface-2:#f4f6fa; --line:#dde2ec;
+  --fg:#1a2233; --muted:#667088; --accent:#2f6bff; --accent-fg:#ffffff; --accent-soft:#e3ebff;
+  --good:#12805c; --good-soft:#dcf3ea; --bad:#c23b3b; --bad-soft:#fbe4e4;
+  --shadow:0 1px 2px rgba(26,34,51,.06),0 8px 24px rgba(26,34,51,.06);
+  --font-display:"Space Grotesk","Inter",system-ui,sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f141d; --surface:#171e2b; --surface-2:#1d2534; --line:#2a3447;
+  --fg:#e8ecf4; --muted:#93a0b8; --accent:#5b8dff; --accent-fg:#0b1020; --accent-soft:#1f2c4d;
+  --good:#4cc79a; --good-soft:#15332b; --bad:#ff7b7b; --bad-soft:#3a1f24;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f141d; --surface:#171e2b; --surface-2:#1d2534; --line:#2a3447;
+  --fg:#e8ecf4; --muted:#93a0b8; --accent:#5b8dff; --accent-fg:#0b1020; --accent-soft:#1f2c4d;
+  --good:#4cc79a; --good-soft:#15332b; --bad:#ff7b7b; --bad-soft:#3a1f24;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3); color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1160px;margin:0 auto;padding-block:24px 56px}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* brána */
+.gate{min-height:100svh;display:grid;place-items:center;padding-block:24px}
+.gate-card{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:32px 28px;box-shadow:var(--shadow);display:grid;gap:16px}
+.gate-card h1{font-size:26px}
+.gate-card p{margin:0;color:var(--muted)}
+.field{display:grid;gap:8px}
+.input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);letter-spacing:.2em;font-size:18px}
+.input.err{border-color:var(--bad)}
+.btn{border:0;border-radius:10px;padding:12px 16px;background:var(--accent);color:var(--accent-fg);font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.07)}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);padding:8px 12px;font-weight:500}
+.btn.ghost:hover{color:var(--fg);filter:none;border-color:var(--muted)}
+.msg{min-height:20px;font-size:13px;color:var(--bad)}
+
+/* hlavička */
+.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}
+.top h1{font-size:clamp(26px,4vw,36px)}
+.top small{color:var(--muted)}
+.top .actions{display:flex;gap:8px}
+
+/* přehled */
+.overview{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-bottom:28px}
+.hero{background:var(--accent);color:var(--accent-fg);border-radius:16px;padding:24px;display:grid;gap:20px;align-content:space-between;min-width:0;box-shadow:var(--shadow)}
+.hero .label{color:inherit;opacity:.8}
+.hero .big{font-family:var(--font-display);font-size:clamp(34px,6vw,54px);font-weight:700;line-height:1.05;margin-top:6px}
+.hero .sub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;opacity:.95}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.hero .chip{background:rgba(255,255,255,.2);color:inherit}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.tile .v{font-family:var(--font-display);font-size:22px;font-weight:600;margin-top:2px}
+.chartbox{grid-column:1/-1;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 20px 12px;min-width:0}
+.chartbox svg{display:block;width:100%;height:auto}
+.up{color:var(--good)} .down{color:var(--bad)}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600}
+.pill.up{background:var(--good-soft)} .pill.down{background:var(--bad-soft)} .pill.flat{background:var(--surface-2);color:var(--muted)}
+
+/* seznam */
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.bar h2{font-size:20px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools .input{letter-spacing:0;font-size:14px;padding:9px 12px;width:200px}
+.tools select.input{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;text-align:left;padding:0;display:flex;flex-direction:column;min-width:0;transition:transform .15s,box-shadow .15s,border-color .15s}
+.card:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:var(--accent)}
+.thumb{aspect-ratio:4/3;background:var(--surface-2);display:grid;place-items:center;position:relative;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:contain;display:block}
+.thumb .ph{color:var(--muted);font-family:var(--font-display);font-size:42px;font-weight:600;opacity:.5}
+.qty{position:absolute;top:10px;right:10px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.card .body{padding:14px 16px 16px;display:grid;gap:8px}
+.card h3{font-size:17px;overflow-wrap:anywhere}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .val{font-family:var(--font-display);font-weight:600;font-size:18px}
+.empty{color:var(--muted);padding:32px 0;text-align:center}
+
+/* detail */
+.scrim{position:fixed;inset:0;background:rgba(10,15,28,.5);z-index:20;display:flex;justify-content:flex-end}
+.panel{width:min(640px,100%);height:100%;background:var(--bg);overflow-y:auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 40px 20px;padding-top:max(20px,env(safe-area-inset-top,0px));display:grid;gap:16px;align-content:start}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.panel-head h2{font-size:26px;overflow-wrap:anywhere}
+.dimg{height:clamp(180px,40vw,320px);flex:none;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;place-items:center}
+.dimg img{width:100%;height:100%;object-fit:contain}
+.dimg .ph{font-family:var(--font-display);font-size:64px;opacity:.4;color:var(--muted)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sect h3{font-size:16px;margin-bottom:10px}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;white-space:nowrap}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right;white-space:nowrap}
+.note{color:var(--muted);font-size:13px}
+.idtag{font-family:var(--font-display);font-weight:600;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:2px 8px}
+.hint{font-size:12px;color:var(--muted);margin-top:28px}
+
+@media (max-width:760px){
+  .overview{grid-template-columns:minmax(0,1fr)}
+  .tools .input{width:100%;flex:1 1 140px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+
+<main id="gate" class="gate">
+  <form class="gate-card" id="gateForm" autocomplete="off">
+    <div>
+      <div class="label">Soukromý přehled</div>
+      <h1>Sbírka Pokémonů</h1>
+    </div>
+    <p>Zadej heslo a otevři sbírku.</p>
+    <div class="field">
+      <label class="label" for="pw">Heslo</label>
+      <input class="input" id="pw" type="password" inputmode="numeric" autocomplete="off" autofocus>
+    </div>
+    <div class="msg" id="gateMsg" role="alert"></div>
+    <button class="btn" type="submit">Otevřít</button>
+  </form>
+</main>
+
+<div id="app" class="wrap" hidden>
+  <header class="top">
+    <div>
+      <div class="label">Přehled sbírky</div>
+      <h1>Sbírka Pokémonů</h1>
+      <small id="updated"></small>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="theme" type="button">Motiv</button>
+      <button class="btn ghost" id="logout" type="button">Zamknout</button>
+    </div>
+  </header>
+
+  <section class="overview" id="overview"></section>
+
+  <section>
+    <div class="bar">
+      <h2>Produkty <span class="note" id="countNote"></span></h2>
+      <div class="tools">
+        <input class="input" id="q" type="search" placeholder="Hledat produkt" aria-label="Hledat produkt">
+        <select class="input" id="sort" aria-label="Řazení">
+          <option value="name">Název A–Z</option>
+          <option value="value">Hodnota ↓</option>
+          <option value="gain">Zisk ↓</option>
+          <option value="pct">Zhodnocení ↓</option>
+          <option value="count">Počet kusů ↓</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+  <p class="hint" id="hint"></p>
+</div>
+
+<div class="scrim" id="scrim" hidden><aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="dt"></aside></div>
+
+<script>
+/*DATA*/window.SBIRKA={"updated": "2026-12-14", "deposited": 6998, "spent": 4598, "left": 2400, "value": 4089, "gain": -509, "count": 4, "products": [{"name": "30th Celebration: Mewtwo & Scraggy Mini Tin", "count": 1, "buy": 499, "value": 453, "diff": -46, "pct": -0.09218436873747494, "unit": 453, "lastCheck": null, "items": [{"id": "001", "name": "30th Celebration: Mewtwo & Scraggy Mini Tin", "date": "2026-11-30", "buy": 499, "current": 453, "diff": -46, "pct": -0.09218436873747494}], "history": []}, {"name": "30th Celebration: Mew & Alolan Exeggutor Mini Tin", "count": 1, "buy": 499, "value": 404, "diff": -95, "pct": -0.1903807615230461, "unit": 404, "lastCheck": null, "items": [{"id": "002", "name": "30th Celebration: Mew & Alolan Exeggutor Mini Tin", "date": "2026-11-30", "buy": 499, "current": 404, "diff": -95, "pct": -0.1903807615230461}], "history": []}, {"name": "Delta Reign Elite Trainer Box", "count": 2, "buy": 3600, "value": 3232, "diff": -368, "pct": -0.10222222222222223, "unit": 1616, "lastCheck": null, "items": [{"id": "003", "name": "Delta Reign Elite Trainer Box", "date": "2026-12-11", "buy": 1750, "current": 1616, "diff": -134, "pct": -0.07657142857142857}, {"id": "004", "name": "Delta Reign Elite Trainer Box", "date": "2026-12-11", "buy": 1850, "current": 1616, "diff": -234, "pct": -0.1264864864864865}], "history": []}], "timeline": [], "deposits": []};/*END*/
+</script>
+<script>
+(function(){
+  var D = window.SBIRKA, HASH = "5dd9d58e5d838adf2387ba4823cfaeb3cb0b7747b51bb6ff26f4e5d9306ad89e";
+  var $ = function(s){return document.querySelector(s)};
+  var nf = new Intl.NumberFormat("cs-CZ",{maximumFractionDigits:0});
+  var money = function(n){return n==null?"–":nf.format(Math.round(n)).replace(/ /g," ")+" Kč"};
+  var signed = function(n){return (n>0?"+":n<0?"−":"")+money(Math.abs(n))};
+  var pctf = function(p){return p==null?"":(p>0?"+":p<0?"−":"")+(Math.abs(p)*100).toFixed(1).replace(".",",")+" %"};
+  var dfmt = function(s){if(!s)return "–";var p=s.split("-");return +p[2]+". "+ +p[1]+". "+p[0]};
+  var cls = function(n){return n>0?"up":n<0?"down":"flat"};
+  var esc = function(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+  var store = {get:function(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{sessionStorage.setItem(k,v)}catch(e){}},del:function(k){try{sessionStorage.removeItem(k)}catch(e){}}};
+
+  /* ---- heslo (pozn.: ochrana je jen na úrovni stránky, ne skutečné zabezpečení) ---- */
+  function sha(s){
+    if(window.crypto&&crypto.subtle){
+      return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(function(b){
+        return Array.prototype.map.call(new Uint8Array(b),function(x){return ("0"+x.toString(16)).slice(-2)}).join("")});
+    }
+    return Promise.resolve(s==="1592648"?HASH:"");
+  }
+  function unlock(){ $("#gate").hidden=true; $("#app").hidden=false; init(); route(); }
+  $("#gateForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    sha($("#pw").value.trim()).then(function(h){
+      if(h===HASH){store.set("ok","1");unlock()}
+      else{$("#gateMsg").textContent="Heslo nesedí. Zkus to znovu.";$("#pw").classList.add("err");$("#pw").select()}
+    });
+  });
+  $("#pw").addEventListener("input",function(){$("#gateMsg").textContent="";this.classList.remove("err")});
+  $("#logout").addEventListener("click",function(){store.del("ok");closeDetail();$("#app").hidden=true;$("#gate").hidden=false;$("#pw").value="";$("#pw").focus()});
+  $("#theme").addEventListener("click",function(){
+    var r=document.documentElement,dark=r.getAttribute("data-theme")?r.getAttribute("data-theme")==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+    r.setAttribute("data-theme",dark?"light":"dark");
+  });
+
+  /* ---- obrázky: stejný název jako produkt, v hlavní složce ---- */
+  var EXT=["jpg","png","webp","jpeg"];
+  function imgHTML(name,big){
+    var base=encodeURIComponent(name);
+    return '<img alt="'+esc(name)+'" loading="lazy" data-base="'+base+'" data-i="0" src="'+base+'.'+EXT[0]+'">'+
+           '<span class="ph" hidden>'+esc(name.charAt(0).toUpperCase())+'</span>';
+  }
+  document.addEventListener("error",function(e){
+    var t=e.target; if(!t||t.tagName!=="IMG"||!t.dataset.base)return;
+    var i=+t.dataset.i+1;
+    if(i<EXT.length){t.dataset.i=i;t.src=t.dataset.base+"."+EXT[i]}
+    else{t.hidden=true;var ph=t.nextElementSibling;if(ph)ph.hidden=false}
+  },true);
+
+  /* ---- přehled + graf ---- */
+  function chart(){
+    var t=D.timeline; if(t.length<2) return "";
+    var W=720,H=190,L=52,R=16,T=14,B=30;
+    var vals=t.map(function(p){return p.value}), max=Math.max.apply(0,vals)*1.1, min=0;
+    var x=function(i){return L+(W-L-R)*i/(t.length-1)}, y=function(v){return T+(H-T-B)*(1-(v-min)/(max-min))};
+    var ticks=[],pw=Math.pow(10,Math.floor(Math.log10(max/5))),mult=[1,2,5,10],st=pw;
+    for(var k=0;k<4;k++){st=pw*mult[k];if(max/st<=5)break}
+    for(var v=0;v<=max;v+=st)ticks.push(v);
+    var line=t.map(function(p,i){return (i?"L":"M")+x(i).toFixed(1)+" "+y(p.value).toFixed(1)}).join(" ");
+    var area=line+" L"+x(t.length-1)+" "+y(0)+" L"+x(0)+" "+y(0)+" Z";
+    var g=ticks.map(function(v){return '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--muted)">'+nf.format(v).replace(/ /g," ")+'</text>'}).join("");
+    var xl=t.map(function(p,i){var a=i===0?"start":i===t.length-1?"end":"middle";return '<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="'+a+'" font-size="11" fill="var(--muted)">'+p.date.slice(5,7)+"/"+p.date.slice(2,4)+'</text>'}).join("");
+    var dots=t.map(function(p,i){return '<circle cx="'+x(i)+'" cy="'+y(p.value)+'" r="'+(i===t.length-1?5:3)+'" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"><title>'+dfmt(p.date)+": "+money(p.value)+'</title></circle>'}).join("");
+    return '<div class="chartbox"><div class="label" style="margin-bottom:6px">Vývoj hodnoty sbírky (Kč) podle kontrol</div>'+
+      '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Vývoj hodnoty sbírky">'+g+'<path d="'+area+'" fill="var(--accent)" opacity=".12"/><path d="'+line+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>'+dots+xl+'</svg></div>';
+  }
+  function overview(){
+    var pct=D.spent?D.gain/D.spent:null;
+    $("#overview").innerHTML=
+      '<div class="hero"><div><div class="label">Aktuální hodnota sbírky</div><div class="big num">'+money(D.value)+'</div></div>'+
+      '<div class="sub"><span class="chip num">'+signed(D.gain)+(pct!=null?" · "+pctf(pct):"")+'</span><span>oproti nákupní ceně</span></div></div>'+
+      '<div class="tiles">'+
+        tile("Počet kusů",D.count+" ks")+tile("Nákupní cena",money(D.spent))+
+        tile("Vloženo celkem",money(D.deposited))+tile("Zbývá peněz",money(D.left))+
+      '</div>'+chart();
+    function tile(l,v){return '<div class="tile"><div class="label">'+l+'</div><div class="v num">'+v+'</div></div>'}
+    $("#updated").textContent="Uložená data k "+dfmt(D.updated);
+  }
+
+  /* ---- seznam ---- */
+  function list(){
+    var q=$("#q").value.trim().toLowerCase(), s=$("#sort").value;
+    var ps=D.products.filter(function(p){return p.name.toLowerCase().indexOf(q)>-1});
+    var key={value:function(p){return -p.value},gain:function(p){return -p.diff},pct:function(p){return -(p.pct||0)},count:function(p){return -p.count}}[s];
+    ps.sort(function(a,b){return key?key(a)-key(b):a.name.localeCompare(b.name,"cs")});
+    $("#countNote").textContent="("+ps.length+")";
+    $("#grid").innerHTML=ps.length?ps.map(function(p){
+      var i=D.products.indexOf(p);
+      return '<button class="card" type="button" data-i="'+i+'"><div class="thumb">'+imgHTML(p.name)+'<span class="qty num">'+p.count+' ks</span></div>'+
+        '<div class="body"><h3>'+esc(p.name)+'</h3><div class="row"><span class="val num">'+money(p.value)+'</span>'+
+        '<span class="pill '+cls(p.diff)+' num">'+pctf(p.pct)+'</span></div>'+
+        '<div class="note num">Nákup '+money(p.buy)+'</div></div></button>';
+    }).join(""):'<div class="empty" style="grid-column:1/-1">Nic nenalezeno.</div>';
+  }
+  $("#q").addEventListener("input",list); $("#sort").addEventListener("change",list);
+  $("#grid").addEventListener("click",function(e){var c=e.target.closest(".card");if(c)openDetail(+c.dataset.i,true)});
+
+  /* ---- detail ---- */
+  var lastFocus=null;
+  function openDetail(i,push){
+    var p=D.products[i]; if(!p)return;
+    lastFocus=document.activeElement;
+    var facts=[["Počet kusů",p.count+" ks"],["Cena za kus nyní",money(p.unit)],["Nákupní cena celkem",money(p.buy)],["Hodnota nyní",money(p.value)],["Zisk / ztráta",signed(p.diff)+(p.pct!=null?" ("+pctf(p.pct)+")":""),cls(p.diff)]]; if(p.lastCheck)facts.push(["Poslední kontrola",dfmt(p.lastCheck)]);
+    var items=p.items.map(function(it){
+      return '<tr><td><span class="idtag">'+esc(it.id)+'</span></td><td>'+dfmt(it.date)+'</td><td class="r num">'+money(it.buy)+'</td><td class="r num">'+money(it.current)+'</td><td class="r num"><span class="'+cls(it.diff)+'">'+signed(it.diff)+'</span><div class="note">'+pctf(it.pct)+'</div></td></tr>'}).join("");
+    var hist=p.history.slice().reverse().map(function(h){
+      return '<tr><td>'+dfmt(h.date)+'</td><td class="r num">'+money(h.price)+'</td><td class="r num">'+h.count+' ks</td><td class="r num">'+money(h.price*h.count)+'</td><td class="note">'+esc(h.note)+'</td></tr>'}).join("");
+    $("#panel").innerHTML=
+      '<div class="panel-head"><h2 id="dt">'+esc(p.name)+'</h2><button class="btn ghost" id="close" type="button">Zavřít</button></div>'+
+      '<div class="dimg">'+imgHTML(p.name,true)+'</div>'+
+      '<div class="facts">'+facts.map(function(f){return '<div class="tile"><div class="label">'+f[0]+'</div><div class="v num '+(f[2]||"")+'" style="font-size:18px">'+f[1]+'</div></div>'}).join("")+'</div>'+
+      '<div class="sect"><h3>Jednotlivé kusy</h3><div class="tbl"><table><thead><tr><th>ID</th><th>Pořízeno</th><th class="r">Nákup</th><th class="r">Nyní</th><th class="r">Rozdíl</th></tr></thead><tbody>'+items+'</tbody></table></div></div>'+
+      (p.history.length?'<div class="sect"><h3>Historie ocenění</h3><div class="tbl"><table><thead><tr><th>Datum</th><th class="r">Za kus</th><th class="r">Kusů</th><th class="r">Celkem</th><th>Poznámka</th></tr></thead><tbody>'+hist+'</tbody></table></div></div>':'');
+    $("#scrim").hidden=false; document.body.style.overflow="hidden";
+    $("#close").focus();
+    if(push&&location.hash!=="#p-"+i)location.hash="p-"+i;
+  }
+  function closeDetail(){
+    if(!$("#scrim").hidden){$("#scrim").hidden=true;document.body.style.overflow="";if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+    if(/^#p-/.test(location.hash))history.replaceState(null,"",location.pathname+location.search);
+  }
+  $("#scrim").addEventListener("click",function(e){if(e.target.id==="scrim"||e.target.id==="close")closeDetail()});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeDetail()});
+  function route(){
+    var m=/^#p-(\d+)$/.exec(location.hash);
+    if(m&&!$("#app").hidden)openDetail(+m[1],false); else if(!m&&!$("#scrim").hidden){$("#scrim").hidden=true;document.body.style.overflow=""}
+  }
+  window.addEventListener("hashchange",route);
+
+
+  /* ---- živá data z publikované tabulky Google Sheets (jen na vlastním hostingu, např. GitHub Pages) ---- */
+  var SHEET_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vSV0fy0Vqab9GgpwOAp1IlF_r8aMuBFwkQZkc-q3chb0LJ-hzD9ubtrKA0t_XX198_X0JwH5uUqhY3H/pub?output=tsv";
+  function num(x){var t=String(x||"").replace(/[−–]/g,"-").replace(/[^0-9,\-]/g,"").replace(",",".");return t===""||t==="-"?null:parseFloat(t)}
+  function isoD(x){var m=/(\d+)\.\s*(\d+)\.\s*(\d{4})/.exec(x||"");return m?m[3]+"-"+("0"+m[2]).slice(-2)+"-"+("0"+m[1]).slice(-2):null}
+  function parseTSV(txt){
+    var rows=txt.replace(/\r/g,"").split("\n").map(function(l){return l.split("\t").map(function(c){return c.trim()})});
+    var sh=-1,ih=-1;
+    rows.forEach(function(r,i){if(r.indexOf("VLOŽENO CELKEM")>-1)sh=i;if(r.indexOf("ID")>-1&&r.indexOf("Název položky")>-1&&ih<0)ih=i});
+    if(ih<0)throw new Error("tabulka");
+    var col=function(h,name){return h.indexOf(name)};
+    var H=rows[ih],items=[];
+    for(var i=ih+1;i<rows.length;i++){
+      var r=rows[i],name=r[col(H,"Název položky")];
+      if(!name)continue;
+      var buy=num(r[col(H,"Nákupní cena (CZK)")]!==undefined&&col(H,"Nákupní cena (CZK)")>-1?r[col(H,"Nákupní cena (CZK)")]:r[col(H,"Nákupní cena")]);
+      var ci=col(H,"Aktuální cena (CZK)")>-1?col(H,"Aktuální cena (CZK)"):col(H,"Aktuální cena");
+      var cur=num(r[ci]); if(cur==null)cur=buy;
+      var di=col(H,"Datum pořízení");
+      items.push({id:r[col(H,"ID")],name:name,date:isoD(r[di]),buy:buy||0,current:cur,diff:cur-(buy||0),pct:buy?(cur-buy)/buy:null});
+    }
+    var names=[],map={};
+    items.forEach(function(it){if(!map[it.name]){map[it.name]=[];names.push(it.name)}map[it.name].push(it)});
+    var products=names.map(function(n){var its=map[n],buy=0,val=0;its.forEach(function(i){buy+=i.buy;val+=i.current});
+      return {name:n,count:its.length,buy:buy,value:val,diff:val-buy,pct:buy?(val-buy)/buy:null,unit:its[0].current,lastCheck:null,items:its,history:[]}});
+    var spent=0,value=0;items.forEach(function(i){spent+=i.buy;value+=i.current});
+    var dep=null;
+    if(sh>-1){var hv=rows[sh],vv=rows[sh+1]||[];dep=num(vv[hv.indexOf("VLOŽENO CELKEM")])}
+    if(dep==null)dep=D.deposited;
+    return {updated:new Date().toISOString().slice(0,10),deposited:dep,spent:spent,left:dep-spent,value:value,gain:value-spent,count:items.length,products:products,timeline:[],deposits:[]};
+  }
+  function loadLive(){
+    if(!window.fetch||!/^https?:$/.test(location.protocol)||/claude\.ai|claudeusercontent/.test(location.host))return;
+    fetch(SHEET_URL,{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+      var nd=parseTSV(t); if(!nd.products.length)throw 0;
+      D=nd; overview(); list(); $("#updated").textContent="Živá data z Google Sheets · "+dfmt(D.updated);
+    }).catch(function(){});
+  }
+
+  var inited=false;
+  function init(){
+    if(inited)return; inited=true; overview(); list(); loadLive();
+    $("#hint").textContent="Obrázek produktu: soubor se stejným názvem jako produkt (např. „"+(D.products[0]?D.products[0].name:"Název produktu")+".jpg“) v hlavní složce. Podporováno: jpg, png, webp, jpeg.";
+  }
+  if(store.get("ok")==="1")unlock();
+})();
+</script>
+</body>
+</html>
